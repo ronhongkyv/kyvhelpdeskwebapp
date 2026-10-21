@@ -11,6 +11,7 @@ const UserForm = () => {
     company: '',
     serialNumber: '',
     email: '',
+    ccEmail: '', // Thêm trường ccEmail
     note: '',
     isMesRelated: false,
     images: [],
@@ -37,6 +38,7 @@ const UserForm = () => {
       requester: 'Tên người yêu cầu',
       company: 'Tên công ty',
       email: 'Email',
+      ccEmail: 'CC Email',
       emailNote: '* Vui lòng dùng email thật để nhận phản hồi kịp thời',
       serialNumber: 'Serial Number Máy',
       attachImages: 'Đính kèm hình ảnh',
@@ -48,6 +50,7 @@ const UserForm = () => {
       submit: 'Gửi',
       submitting: 'Đang gửi yêu cầu...',
       reviewTitle: 'Kiểm tra lại thông tin',
+      reviewCcEmail: 'CC Email',
       back: 'Quay lại',
       send: 'Send',
       successMsg: 'Gửi thông tin thành công!',
@@ -72,6 +75,7 @@ const UserForm = () => {
       requester: 'Requester Name',
       company: 'Company Name',
       email: 'Email',
+      ccEmail: 'CC Email',
       emailNote: '* Please use a valid email for timely feedback',
       serialNumber: 'Machine Serial Number',
       attachImages: 'Attach Images',
@@ -83,6 +87,7 @@ const UserForm = () => {
       submit: 'Submit',
       submitting: 'Submitting...',
       reviewTitle: 'Review Information',
+      reviewCcEmail: 'CC Email',
       back: 'Back',
       send: 'Send',
       successMsg: 'Submission successful!',
@@ -107,6 +112,7 @@ const UserForm = () => {
       requester: '提单人',
       company: '公司名称',
       email: 'Email',
+      ccEmail: '抄送邮箱 CC Email',
       emailNote: '* 请使用真实邮箱以便及时收到回复',
       serialNumber: '机器 Serial Number',
       attachImages: '附件图片',
@@ -118,6 +124,7 @@ const UserForm = () => {
       submit: '提交',
       submitting: '正在提交...',
       reviewTitle: '确认信息',
+      reviewCcEmail: '抄送邮箱',
       back: '返回',
       send: '发送',
       successMsg: '提交成功！',
@@ -142,6 +149,7 @@ const UserForm = () => {
       requester: '요청자 이름',
       company: '회사명',
       email: 'Email',
+      ccEmail: '참조 이메일 (CC Email)',
       emailNote: '* 신속한 피드백을 위해 실제 유효한 이메일을 입력해 주세요',
       serialNumber: '장비 Serial Number',
       attachImages: '이미지 첨부',
@@ -153,6 +161,7 @@ const UserForm = () => {
       submit: '제출',
       submitting: '제출 중...',
       reviewTitle: '정보 확인',
+      reviewCcEmail: '참조 이메일 (CC)',
       back: '뒤로',
       send: '보내기',
       successMsg: '성공적으로 제출되었습니다!',
@@ -270,7 +279,6 @@ const UserForm = () => {
         if (blob) {
           e.preventDefault();
           processImageFile(blob);
-          // Đã lược bỏ gọi hàm thông báo (showSnackbarMsg) khi dán ảnh
         }
       }
     }
@@ -297,6 +305,7 @@ const UserForm = () => {
         company: formData.company,
         serialNumber: formData.serialNumber,
         email: formData.email,
+        ccEmail: formData.ccEmail, // Gửi kèm ccEmail lên server
         isMesRelated: formData.isMesRelated,
         note: formData.note.trim(),
         images: formData.images
@@ -333,7 +342,7 @@ const UserForm = () => {
 
       showSnackbarMsg(currentTexts.successMsg, 'success');
       
-      setFormData({ subject: '', requester: '', company: '', serialNumber: '', email: '', note: '', isMesRelated: false, images: [] });
+      setFormData({ subject: '', requester: '', company: '', serialNumber: '', email: '', ccEmail: '', note: '', isMesRelated: false, images: [] });
       setImagePreviews([]);
       setCopied(false);
       setIsReviewing(false);
@@ -540,6 +549,9 @@ const UserForm = () => {
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.requester}:</b> {formData.requester}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.company}:</b> {formData.company}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>Email:</b> {formData.email}</div>
+              {formData.ccEmail && (
+                <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.reviewCcEmail}:</b> {formData.ccEmail}</div>
+              )}
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>Serial Number:</b> {formData.serialNumber || currentTexts.none}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>MES:</b> {formData.isMesRelated ? 'Yes / 是 / 예' : 'No / 否 / 아니오'}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.subject}:</b> {formData.subject}</div>
@@ -599,6 +611,14 @@ const UserForm = () => {
               <span style={{ fontSize: '11px', color: '#666', fontStyle: 'italic', marginTop: '4px', display: 'block' }}>
                 {currentTexts.emailNote}
               </span>
+            </div>
+
+            {/* Thêm trường CC Email */}
+            <div style={{ marginBottom: '18px' }}>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: '#333' }}>
+                {currentTexts.ccEmail}
+              </label>
+              <input type="email" value={formData.ccEmail} onChange={(e) => handleChange('ccEmail', e.target.value)} style={{ width: '100%', padding: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', outline: 'none', fontSize: '16px' }} />
             </div>
 
             <div style={{ marginBottom: '18px' }}>
