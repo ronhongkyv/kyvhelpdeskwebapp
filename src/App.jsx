@@ -2,8 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import kohyoungLogo from '../logo/KohyoungLogo.jpg';
 
 const UserForm = () => {
-  const [lang, setLang] = useState('VIE'); // Mặc định tiếng Việt: VIE, ENG, CHN, KOR
-  const [showLangMenu, setShowLangMenu] = useState(false); // Trạng thái mở/đóng menu chọn ngôn ngữ
+  const [lang, setLang] = useState('VIE');
+  const [showLangMenu, setShowLangMenu] = useState(false);
 
   const [formData, setFormData] = useState({
     subject: '',
@@ -11,12 +11,12 @@ const UserForm = () => {
     company: '',
     serialNumber: '',
     email: '',
-    note: '',
+    note: '', // Lưu nội dung dạng HTML (hỗ trợ căn lề, định dạng, ảnh inline)
     isMesRelated: false,
-    attachments: [], // Thay thế images bằng attachments chung cho mọi loại file
+    attachments: [],
   });
 
-  const [filePreviews, setFilePreviews] = useState([]); // Danh sách file hiển thị (nếu là ảnh có preview, file khác hiện tên/icon)
+  const [filePreviews, setFilePreviews] = useState([]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -28,8 +28,8 @@ const UserForm = () => {
   const topRef = useRef(null);
   const fileInputRef = useRef(null);
   const langMenuRef = useRef(null);
+  const editorRef = useRef(null); // Ref cho khung soạn thảo rich text
 
-  // Từ điển đa ngôn ngữ (Đã lược bỏ ccEmail)
   const t = {
     VIE: {
       title: 'Web Submit Form',
@@ -39,12 +39,12 @@ const UserForm = () => {
       email: 'Email',
       emailNote: '* Vui lòng dùng email thật để nhận phản hồi kịp thời',
       serialNumber: 'Serial Number Máy',
-      attachFiles: 'Đính kèm tệp (Ảnh, ZIP, EXE, TXT...)',
+      attachFiles: 'Đính kèm tệp bổ sung (Ảnh, ZIP, EXE, TXT...)',
       selectFiles: 'Chọn tệp đính kèm',
       mesCheck: 'Có phải liên quan tới MES không? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: 'Tiêu đề vấn đề',
       description: 'Mô tả lỗi / vấn đề / câu hỏi',
-      descPlaceholder: 'Vui lòng mô tả chi tiết vấn đề, yêu cầu và câu hỏi bạn gặp phải... (Có thể dán ảnh trực tiếp Ctrl+V)',
+      descPlaceholder: 'Vui lòng mô tả chi tiết vấn đề... (Có thể dán ảnh trực tiếp Ctrl+V vào đây)',
       submit: 'Gửi',
       submitting: 'Đang gửi yêu cầu...',
       reviewTitle: 'Kiểm tra lại thông tin',
@@ -74,12 +74,12 @@ const UserForm = () => {
       email: 'Email',
       emailNote: '* Please use a valid email for timely feedback',
       serialNumber: 'Machine Serial Number',
-      attachFiles: 'Attach Files (Image, ZIP, EXE, TXT...)',
+      attachFiles: 'Additional Attachments (Image, ZIP, EXE, TXT...)',
       selectFiles: 'Select Files',
       mesCheck: 'MES issue? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: 'Subject',
       description: 'Description / Issue Details',
-      descPlaceholder: 'Please describe the problem, request, or question in detail... (Paste images with Ctrl+V)',
+      descPlaceholder: 'Please describe the problem... (Paste images directly with Ctrl+V)',
       submit: 'Submit',
       submitting: 'Submitting...',
       reviewTitle: 'Review Information',
@@ -109,12 +109,12 @@ const UserForm = () => {
       email: 'Email',
       emailNote: '* 请使用真实邮箱以便及时收到回复',
       serialNumber: '机器 Serial Number',
-      attachFiles: '附件 (图片, ZIP, EXE, TXT等)',
+      attachFiles: '其他附件 (图片, ZIP, EXE, TXT等)',
       selectFiles: '选择文件',
       mesCheck: '是否与 MES 相关？ (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: '主题',
       description: '问题描述',
-      descPlaceholder: '请详细描述您遇到的问题、需求或疑问... (支持 Ctrl+V 粘贴截图)',
+      descPlaceholder: '请详细描述您遇到的问题... (支持 Ctrl+V 直接粘贴截图)',
       submit: '提交',
       submitting: '正在提交...',
       reviewTitle: '确认信息',
@@ -144,12 +144,12 @@ const UserForm = () => {
       email: 'Email',
       emailNote: '* 신속한 피드백을 위해 실제 유효한 이메일을 입력해 주세요',
       serialNumber: '장비 Serial Number',
-      attachFiles: '파일 첨부 (이미지, ZIP, EXE, TXT 등)',
+      attachFiles: '추가 첨부 파일 (이미지, ZIP, EXE, TXT 등)',
       selectFiles: '파일 선택',
       mesCheck: 'MES 관련 이슈인가요? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: '제목',
       description: '문제 설명',
-      descPlaceholder: '문제, 요청 사항 또는 질문을 자세히 설명해 주세요... (Ctrl+V로 이미지 붙여넣기 가능)',
+      descPlaceholder: '문제 설명을 입력하세요... (Ctrl+V로 이미지 직접 붙여넣기 가능)',
       submit: '제출',
       submitting: '제출 중...',
       reviewTitle: '정보 확인',
@@ -215,7 +215,6 @@ const UserForm = () => {
       const isImage = file.type.startsWith('image/');
 
       if (isImage) {
-        // Xử lý nén ảnh như logic cũ nếu là file ảnh
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
@@ -254,7 +253,6 @@ const UserForm = () => {
         };
         img.src = base64Content;
       } else {
-        // Xử lý các định dạng file khác (zip, exe, txt, pdf...)
         setFilePreviews((prev) => [...prev, { name: file.name, type: 'file', url: null }]);
         setFormData((prev) => ({
           ...prev,
@@ -275,7 +273,8 @@ const UserForm = () => {
     e.target.value = '';
   };
 
-  const handlePaste = (e) => {
+  // Hỗ trợ dán ảnh trực tiếp vào khung soạn thảo Rich Text (Ctrl+V)
+  const handleEditorPaste = (e) => {
     const items = e.clipboardData?.items;
     if (!items) return;
 
@@ -284,9 +283,26 @@ const UserForm = () => {
         const blob = items[i].getAsFile();
         if (blob) {
           e.preventDefault();
-          processFile(blob);
+          const reader = new FileReader();
+          reader.onload = (uploadEvent) => {
+            const base64 = uploadEvent.target.result;
+            document.execCommand('insertImage', false, base64);
+            if (editorRef.current) {
+              handleChange('note', editorRef.current.innerHTML);
+            }
+          };
+          reader.readAsDataURL(blob);
         }
       }
+    }
+  };
+
+  // Thanh công cụ định dạng (Đậm, Nghiêng, Căn trái, Căn giữa, Căn phải)
+  const formatText = (command) => {
+    document.execCommand(command, false, null);
+    if (editorRef.current) {
+      editorRef.current.focus();
+      handleChange('note', editorRef.current.innerHTML);
     }
   };
 
@@ -313,7 +329,7 @@ const UserForm = () => {
         email: formData.email,
         isMesRelated: formData.isMesRelated,
         note: formData.note.trim(),
-        images: formData.attachments // Giữ tên trường là images hoặc đổi tùy backend nhận, ở đây dùng chung biến attachments
+        images: formData.attachments
       };
 
       const response = await fetch('https://kyv.kyv-helpdesk.workers.dev/submit-helpdesk', {
@@ -349,6 +365,7 @@ const UserForm = () => {
       
       setFormData({ subject: '', requester: '', company: '', serialNumber: '', email: '', note: '', isMesRelated: false, attachments: [] });
       setFilePreviews([]);
+      if (editorRef.current) editorRef.current.innerHTML = '';
       setCopied(false);
       setIsReviewing(false);
       scrollToTop();
@@ -366,7 +383,7 @@ const UserForm = () => {
       return;
     }
 
-    if (formData.attachments.length === 0) {
+    if (formData.attachments.length === 0 && !formData.note.includes('<img')) {
       setShowConfirmModal(true);
     } else {
       setIsReviewing(true);
@@ -391,6 +408,7 @@ const UserForm = () => {
   const handleResetForm = () => {
     setSubmittedTicket(null);
     setCopied(false);
+    if (editorRef.current) editorRef.current.innerHTML = '';
     scrollToTop();
   };
 
@@ -557,7 +575,7 @@ const UserForm = () => {
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>Serial Number:</b> {formData.serialNumber || currentTexts.none}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>MES:</b> {formData.isMesRelated ? 'Yes / 是 / 예' : 'No / 否 / 아니오'}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.subject}:</b> {formData.subject}</div>
-              <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.description}:</b> {formData.note}</div>
+              <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.description}:</b> <div dangerouslySetInnerHTML={{ __html: formData.note }} style={{ marginTop: '4px' }} /></div>
               <div>
                 <span style={{ fontSize: '13px' }}><b>{currentTexts.attachedFilesLabel}:</b> {filePreviews.length} {currentTexts.filesCount}</span>
                 {filePreviews.length > 0 && (
@@ -683,18 +701,44 @@ const UserForm = () => {
               <input type="text" value={formData.subject} onChange={(e) => handleChange('subject', e.target.value)} style={{ width: '100%', padding: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', outline: 'none', fontSize: '16px' }} />
             </div>
 
+            {/* Khung soạn thảo Rich Text có Toolbar chỉnh căn lề, chữ đậm/nghiêng và paste ảnh trực tiếp */}
             <div style={{ marginBottom: '24px' }}>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: '#333' }}>
                 {currentTexts.description} *
               </label>
-              <textarea 
-                value={formData.note} 
-                onChange={(e) => handleChange('note', e.target.value)} 
-                onPaste={handlePaste}
-                rows={4}
-                placeholder={currentTexts.descPlaceholder}
-                style={{ width: '100%', padding: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', resize: 'vertical', fontSize: '16px' }}
-              />
+              
+              <div style={{ border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', backgroundColor: '#fff' }}>
+                {/* Thanh công cụ định dạng */}
+                <div style={{ display: 'flex', gap: '6px', padding: '6px 10px', backgroundColor: '#f8fafc', borderBottom: '1px solid #cbd5e1', alignItems: 'center' }}>
+                  <button type="button" onClick={() => formatText('bold')} title="Bold" style={{ padding: '4px 8px', fontWeight: 'bold', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' }}>B</button>
+                  <button type="button" onClick={() => formatText('italic')} title="Italic" style={{ padding: '4px 8px', fontStyle: 'italic', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' }}>I</button>
+                  <span style={{ color: '#cbd5e1' }}>|</span>
+                  <button type="button" onClick={() => formatText('justifyLeft')} title="Align Left" style={{ padding: '4px 8px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' }}>≡ Left</button>
+                  <button type="button" onClick={() => formatText('justifyCenter')} title="Align Center" style={{ padding: '4px 8px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' }}>≣ Center</button>
+                  <button type="button" onClick={() => formatText('justifyRight')} title="Align Right" style={{ padding: '4px 8px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' }}>equiv Right</button>
+                </div>
+
+                {/* Khung nhập liệu contentEditable */}
+                <div 
+                  ref={editorRef}
+                  contentEditable={true}
+                  onInput={(e) => handleChange('note', e.currentTarget.innerHTML)}
+                  onPaste={handleEditorPaste}
+                  data-placeholder={currentTexts.descPlaceholder}
+                  style={{ 
+                    width: '100%', 
+                    minHeight: '120px', 
+                    maxHeight: '300px', 
+                    overflowY: 'auto', 
+                    padding: '11px', 
+                    boxSizing: 'border-box', 
+                    outline: 'none', 
+                    fontSize: '16px',
+                    fontFamily: 'inherit',
+                    lineHeight: '1.5'
+                  }}
+                />
+              </div>
             </div>
 
             <button 
