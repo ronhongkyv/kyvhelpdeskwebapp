@@ -11,13 +11,12 @@ const UserForm = () => {
     company: '',
     serialNumber: '',
     email: '',
-    ccEmail: '', // Thêm trường ccEmail
     note: '',
     isMesRelated: false,
-    images: [],
+    attachments: [], // Thay thế images bằng attachments chung cho mọi loại file
   });
 
-  const [imagePreviews, setImagePreviews] = useState([]);
+  const [filePreviews, setFilePreviews] = useState([]); // Danh sách file hiển thị (nếu là ảnh có preview, file khác hiện tên/icon)
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -30,7 +29,7 @@ const UserForm = () => {
   const fileInputRef = useRef(null);
   const langMenuRef = useRef(null);
 
-  // Từ điển đa ngôn ngữ
+  // Từ điển đa ngôn ngữ (Đã lược bỏ ccEmail)
   const t = {
     VIE: {
       title: 'Web Submit Form',
@@ -38,11 +37,10 @@ const UserForm = () => {
       requester: 'Tên người yêu cầu',
       company: 'Tên công ty',
       email: 'Email',
-      ccEmail: 'CC Email',
       emailNote: '* Vui lòng dùng email thật để nhận phản hồi kịp thời',
       serialNumber: 'Serial Number Máy',
-      attachImages: 'Đính kèm hình ảnh',
-      selectImages: 'Chọn hình ảnh',
+      attachFiles: 'Đính kèm tệp (Ảnh, ZIP, EXE, TXT...)',
+      selectFiles: 'Chọn tệp đính kèm',
       mesCheck: 'Có phải liên quan tới MES không? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: 'Tiêu đề vấn đề',
       description: 'Mô tả lỗi / vấn đề / câu hỏi',
@@ -50,14 +48,13 @@ const UserForm = () => {
       submit: 'Gửi',
       submitting: 'Đang gửi yêu cầu...',
       reviewTitle: 'Kiểm tra lại thông tin',
-      reviewCcEmail: 'CC Email',
       back: 'Quay lại',
       send: 'Send',
       successMsg: 'Gửi thông tin thành công!',
       errorMsg: 'Có lỗi xảy ra',
       warningMsg: 'Vui lòng điền đầy đủ các trường bắt buộc (*)',
       confirmTitle: 'Xác nhận',
-      confirmDesc: 'Bạn chưa đính kèm hình ảnh. Bạn có muốn tiếp tục không?',
+      confirmDesc: 'Bạn chưa đính kèm tệp nào. Bạn có muốn tiếp tục không?',
       cancel: 'Hủy',
       ok: 'OK',
       ticketNum: 'Mã Ticket',
@@ -65,8 +62,8 @@ const UserForm = () => {
       copiedUrl: '✓ Đã Copy URL',
       initLink: 'Đang khởi tạo liên kết ticket...',
       anotherReq: 'Gửi yêu cầu khác',
-      attachedImagesLabel: 'Hình ảnh đính kèm',
-      imagesCount: 'ảnh',
+      attachedFilesLabel: 'Tệp đính kèm',
+      filesCount: 'tệp',
       none: '(Không có)'
     },
     ENG: {
@@ -75,11 +72,10 @@ const UserForm = () => {
       requester: 'Requester Name',
       company: 'Company Name',
       email: 'Email',
-      ccEmail: 'CC Email',
       emailNote: '* Please use a valid email for timely feedback',
       serialNumber: 'Machine Serial Number',
-      attachImages: 'Attach Images',
-      selectImages: 'Select Images',
+      attachFiles: 'Attach Files (Image, ZIP, EXE, TXT...)',
+      selectFiles: 'Select Files',
       mesCheck: 'MES issue? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: 'Subject',
       description: 'Description / Issue Details',
@@ -87,14 +83,13 @@ const UserForm = () => {
       submit: 'Submit',
       submitting: 'Submitting...',
       reviewTitle: 'Review Information',
-      reviewCcEmail: 'CC Email',
       back: 'Back',
       send: 'Send',
       successMsg: 'Submission successful!',
       errorMsg: 'An error occurred',
       warningMsg: 'Please fill in all required fields (*)',
       confirmTitle: 'Confirmation',
-      confirmDesc: 'No images attached. Do you want to continue?',
+      confirmDesc: 'No files attached. Do you want to continue?',
       cancel: 'Cancel',
       ok: 'OK',
       ticketNum: 'Ticket Number',
@@ -102,8 +97,8 @@ const UserForm = () => {
       copiedUrl: '✓ URL Copied',
       initLink: 'Initializing ticket link...',
       anotherReq: 'Submit Another Request',
-      attachedImagesLabel: 'Attached Images',
-      imagesCount: 'images',
+      attachedFilesLabel: 'Attached Files',
+      filesCount: 'files',
       none: '(None)'
     },
     CHN: {
@@ -112,11 +107,10 @@ const UserForm = () => {
       requester: '提单人',
       company: '公司名称',
       email: 'Email',
-      ccEmail: '抄送邮箱 CC Email',
       emailNote: '* 请使用真实邮箱以便及时收到回复',
       serialNumber: '机器 Serial Number',
-      attachImages: '附件图片',
-      selectImages: '选择图片',
+      attachFiles: '附件 (图片, ZIP, EXE, TXT等)',
+      selectFiles: '选择文件',
       mesCheck: '是否与 MES 相关？ (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: '主题',
       description: '问题描述',
@@ -124,14 +118,13 @@ const UserForm = () => {
       submit: '提交',
       submitting: '正在提交...',
       reviewTitle: '确认信息',
-      reviewCcEmail: '抄送邮箱',
       back: '返回',
       send: '发送',
       successMsg: '提交成功！',
       errorMsg: '发生错误',
       warningMsg: '请填写所有必填字段 (*)',
       confirmTitle: '确认',
-      confirmDesc: '您尚未附加图片。是否继续？',
+      confirmDesc: '您尚未附加任何文件。是否继续？',
       cancel: '取消',
       ok: '确定',
       ticketNum: '工单号',
@@ -139,8 +132,8 @@ const UserForm = () => {
       copiedUrl: '✓ 已复制链接',
       initLink: '正在初始化工单链接...',
       anotherReq: '提交其他请求',
-      attachedImagesLabel: '附件图片',
-      imagesCount: '张',
+      attachedFilesLabel: '附件',
+      filesCount: '个文件',
       none: '(无)'
     },
     KOR: {
@@ -149,11 +142,10 @@ const UserForm = () => {
       requester: '요청자 이름',
       company: '회사명',
       email: 'Email',
-      ccEmail: '참조 이메일 (CC Email)',
       emailNote: '* 신속한 피드백을 위해 실제 유효한 이메일을 입력해 주세요',
       serialNumber: '장비 Serial Number',
-      attachImages: '이미지 첨부',
-      selectImages: '이미지 선택',
+      attachFiles: '파일 첨부 (이미지, ZIP, EXE, TXT 등)',
+      selectFiles: '파일 선택',
       mesCheck: 'MES 관련 이슈인가요? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: '제목',
       description: '문제 설명',
@@ -161,14 +153,13 @@ const UserForm = () => {
       submit: '제출',
       submitting: '제출 중...',
       reviewTitle: '정보 확인',
-      reviewCcEmail: '참조 이메일 (CC)',
       back: '뒤로',
       send: '보내기',
       successMsg: '성공적으로 제출되었습니다!',
       errorMsg: '오류가 발생했습니다',
       warningMsg: '필수 항목(*)을 모두 입력해 주세요.',
       confirmTitle: '확인',
-      confirmDesc: '첨부된 이미지가 없습니다. 계속하시겠습니까?',
+      confirmDesc: '첨부된 파일이 없습니다. 계속하시겠습니까?',
       cancel: '취소',
       ok: '확인',
       ticketNum: 'Ticket 번호',
@@ -176,15 +167,14 @@ const UserForm = () => {
       copiedUrl: '✓ URL 복사됨',
       initLink: 'Ticket 링크 초기화 중...',
       anotherReq: '다른 요청 제출하기',
-      attachedImagesLabel: '첨부된 이미지',
-      imagesCount: '장',
+      attachedFilesLabel: '첨부된 파일',
+      filesCount: '개',
       none: '(없음)'
     }
   };
 
   const currentTexts = t[lang];
 
-  // Đóng menu ngôn ngữ khi click ra ngoài
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (langMenuRef.current && !langMenuRef.current.contains(event.target)) {
@@ -212,52 +202,68 @@ const UserForm = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleTriggerSelectImage = () => {
+  const handleTriggerSelectFile = () => {
     if (fileInputRef.current) {
       fileInputRef.current.click();
     }
   };
 
-  const processImageFile = (file) => {
+  const processFile = (file) => {
     const reader = new FileReader();
     reader.onload = (uploadEvent) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 1024;
-        const MAX_HEIGHT = 1024;
-        let width = img.width;
-        let height = img.height;
+      const base64Content = uploadEvent.target.result;
+      const isImage = file.type.startsWith('image/');
 
-        if (width > height) {
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width;
-            width = MAX_WIDTH;
+      if (isImage) {
+        // Xử lý nén ảnh như logic cũ nếu là file ảnh
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 1024;
+          const MAX_HEIGHT = 1024;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > MAX_WIDTH) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            }
+          } else {
+            if (height > MAX_HEIGHT) {
+              width *= MAX_HEIGHT / height;
+              height = MAX_HEIGHT;
+            }
           }
-        } else {
-          if (height > MAX_HEIGHT) {
-            width *= MAX_HEIGHT / height;
-            height = MAX_HEIGHT;
-          }
-        }
 
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
 
-        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.7);
+          const compressedBase64 = canvas.toDataURL('image/jpeg', 0.7);
 
-        setImagePreviews((prev) => [...prev, compressedBase64]);
+          setFilePreviews((prev) => [...prev, { name: file.name, type: 'image', url: compressedBase64 }]);
+          setFormData((prev) => ({
+            ...prev,
+            attachments: [
+              ...prev.attachments,
+              { name: file.name, type: file.type || 'image/jpeg', content: compressedBase64 }
+            ],
+          }));
+        };
+        img.src = base64Content;
+      } else {
+        // Xử lý các định dạng file khác (zip, exe, txt, pdf...)
+        setFilePreviews((prev) => [...prev, { name: file.name, type: 'file', url: null }]);
         setFormData((prev) => ({
           ...prev,
-          images: [
-            ...prev.images,
-            { name: file.name || `pasted_image_${Date.now()}.jpg`, type: 'image/jpeg', content: compressedBase64 }
+          attachments: [
+            ...prev.attachments,
+            { name: file.name, type: file.type || 'application/octet-stream', content: base64Content }
           ],
         }));
-      };
-      img.src = uploadEvent.target.result;
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -265,7 +271,7 @@ const UserForm = () => {
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
-    files.forEach((file) => processImageFile(file));
+    files.forEach((file) => processFile(file));
     e.target.value = '';
   };
 
@@ -278,18 +284,18 @@ const UserForm = () => {
         const blob = items[i].getAsFile();
         if (blob) {
           e.preventDefault();
-          processImageFile(blob);
+          processFile(blob);
         }
       }
     }
   };
 
-  const handleRemoveImage = (indexToRemove) => {
+  const handleRemoveFile = (indexToRemove) => {
     setFormData((prev) => ({
       ...prev,
-      images: prev.images.filter((_, index) => index !== indexToRemove),
+      attachments: prev.attachments.filter((_, index) => index !== indexToRemove),
     }));
-    setImagePreviews((prev) => prev.filter((_, index) => index !== indexToRemove));
+    setFilePreviews((prev) => prev.filter((_, index) => index !== indexToRemove));
   };
 
   const executeSubmit = async () => {
@@ -305,10 +311,9 @@ const UserForm = () => {
         company: formData.company,
         serialNumber: formData.serialNumber,
         email: formData.email,
-        ccEmail: formData.ccEmail, // Gửi kèm ccEmail lên server
         isMesRelated: formData.isMesRelated,
         note: formData.note.trim(),
-        images: formData.images
+        images: formData.attachments // Giữ tên trường là images hoặc đổi tùy backend nhận, ở đây dùng chung biến attachments
       };
 
       const response = await fetch('https://kyv.kyv-helpdesk.workers.dev/submit-helpdesk', {
@@ -342,8 +347,8 @@ const UserForm = () => {
 
       showSnackbarMsg(currentTexts.successMsg, 'success');
       
-      setFormData({ subject: '', requester: '', company: '', serialNumber: '', email: '', ccEmail: '', note: '', isMesRelated: false, images: [] });
-      setImagePreviews([]);
+      setFormData({ subject: '', requester: '', company: '', serialNumber: '', email: '', note: '', isMesRelated: false, attachments: [] });
+      setFilePreviews([]);
       setCopied(false);
       setIsReviewing(false);
       scrollToTop();
@@ -361,7 +366,7 @@ const UserForm = () => {
       return;
     }
 
-    if (formData.images.length === 0) {
+    if (formData.attachments.length === 0) {
       setShowConfirmModal(true);
     } else {
       setIsReviewing(true);
@@ -549,19 +554,22 @@ const UserForm = () => {
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.requester}:</b> {formData.requester}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.company}:</b> {formData.company}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>Email:</b> {formData.email}</div>
-              {formData.ccEmail && (
-                <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.reviewCcEmail}:</b> {formData.ccEmail}</div>
-              )}
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>Serial Number:</b> {formData.serialNumber || currentTexts.none}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>MES:</b> {formData.isMesRelated ? 'Yes / 是 / 예' : 'No / 否 / 아니오'}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.subject}:</b> {formData.subject}</div>
               <div style={{ marginBottom: '8px', fontSize: '13px' }}><b>{currentTexts.description}:</b> {formData.note}</div>
               <div>
-                <span style={{ fontSize: '13px' }}><b>{currentTexts.attachedImagesLabel}:</b> {imagePreviews.length} {currentTexts.imagesCount}</span>
-                {imagePreviews.length > 0 && (
+                <span style={{ fontSize: '13px' }}><b>{currentTexts.attachedFilesLabel}:</b> {filePreviews.length} {currentTexts.filesCount}</span>
+                {filePreviews.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
-                    {imagePreviews.map((src, index) => (
-                      <img key={index} src={src} alt={`preview-${index}`} style={{ width: '60px', height: '60px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #ccc' }} />
+                    {filePreviews.map((file, index) => (
+                      file.type === 'image' ? (
+                        <img key={index} src={file.url} alt={`preview-${index}`} style={{ width: '60px', height: '60px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #ccc' }} />
+                      ) : (
+                        <div key={index} style={{ padding: '6px 10px', backgroundColor: '#e2e8f0', borderRadius: '6px', fontSize: '12px', color: '#334155', border: '1px solid #cbd5e1' }}>
+                          📄 {file.name}
+                        </div>
+                      )
                     ))}
                   </div>
                 )}
@@ -613,14 +621,6 @@ const UserForm = () => {
               </span>
             </div>
 
-            {/* Thêm trường CC Email */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: '#333' }}>
-                {currentTexts.ccEmail}
-              </label>
-              <input type="email" value={formData.ccEmail} onChange={(e) => handleChange('ccEmail', e.target.value)} style={{ width: '100%', padding: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box', outline: 'none', fontSize: '16px' }} />
-            </div>
-
             <div style={{ marginBottom: '18px' }}>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: '#333' }}>
                 {currentTexts.serialNumber}
@@ -630,30 +630,36 @@ const UserForm = () => {
 
             <div style={{ marginBottom: '18px' }}>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: '#333' }}>
-                {currentTexts.attachImages}
+                {currentTexts.attachFiles}
               </label>
               <input 
                 type="file" 
                 ref={fileInputRef} 
-                accept="image/*" 
                 multiple 
                 onChange={handleFileChange} 
                 style={{ display: 'none' }} 
               />
               <button 
                 type="button" 
-                onClick={handleTriggerSelectImage} 
+                onClick={handleTriggerSelectFile} 
                 style={{ marginBottom: '8px', backgroundColor: '#e2e8f0', color: '#1e293b', fontWeight: 'bold', width: '100%', padding: '11px', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
               >
-                📷 {currentTexts.selectImages}
+                📎 {currentTexts.selectFiles}
               </button>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {imagePreviews.map((src, index) => (
-                  <div key={index} style={{ position: 'relative', width: '70px', height: '70px', display: 'inline-block' }}>
-                    <img src={src} alt={`upload-${index}`} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '6px', border: '1px solid #ddd' }} />
-                    <button type="button" onClick={() => handleRemoveImage(index)} style={{ position: 'absolute', top: '-5px', right: '-5px', background: 'red', color: 'white', border: 'none', borderRadius: '50%', width: '20px', height: '20px', cursor: 'pointer', lineHeight: '18px', textAlign: 'center', fontSize: '12px' }}>×</button>
-                  </div>
+                {filePreviews.map((file, index) => (
+                  file.type === 'image' ? (
+                    <div key={index} style={{ position: 'relative', width: '70px', height: '70px', display: 'inline-block' }}>
+                      <img src={file.url} alt={`upload-${index}`} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '6px', border: '1px solid #ddd' }} />
+                      <button type="button" onClick={() => handleRemoveFile(index)} style={{ position: 'absolute', top: '-5px', right: '-5px', background: 'red', color: 'white', border: 'none', borderRadius: '50%', width: '20px', height: '20px', cursor: 'pointer', lineHeight: '18px', textAlign: 'center', fontSize: '12px' }}>×</button>
+                    </div>
+                  ) : (
+                    <div key={index} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', padding: '8px 24px 8px 10px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '12px', color: '#334155' }}>
+                      <span>📄 {file.name}</span>
+                      <button type="button" onClick={() => handleRemoveFile(index)} style={{ position: 'absolute', top: '2px', right: '4px', background: 'transparent', color: '#ef4444', border: 'none', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px' }}>×</button>
+                    </div>
+                  )
                 ))}
               </div>
             </div>
