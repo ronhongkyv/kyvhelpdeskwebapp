@@ -20,6 +20,73 @@ const sanitizePathSegment = (value, maxLength = 150) => {
   return cleaned;
 };
 
+// Extract company and serialNumber from query string first, then fallback to URL path segments
+const extractCompanyAndSerialFromLocation = (loc = window.location) => {
+  let companyFromQuery = '';
+  let serialFromQuery = '';
+
+  try {
+    const href = loc.href || '';
+    const search = loc.search || '';
+    let rawQuery = search.startsWith('?') ? search.slice(1) : '';
+    if (!rawQuery && href.includes('?')) {
+      rawQuery = (href.split('?')[1] || '').split('#')[0] || '';
+    }
+
+    if (rawQuery) {
+      const params = new URLSearchParams(rawQuery);
+      companyFromQuery = sanitizePathSegment(
+        params.get('company') || params.get('customer') || params.get('comp') || '',
+        150
+      );
+      serialFromQuery = sanitizePathSegment(
+        params.get('serialNumber') || params.get('serial') || params.get('sn') || '',
+        150
+      );
+
+      // Support keyless query pairs such as ?Samsung&12345678
+      if (!companyFromQuery || !serialFromQuery) {
+        const positionalValues = [];
+        for (const part of rawQuery.split('&').filter(Boolean)) {
+          if (!part.includes('=')) {
+            const cleaned = sanitizePathSegment(part.replace(/\+/g, ' '), 150);
+            if (cleaned) positionalValues.push(cleaned);
+          }
+        }
+        if (!companyFromQuery && positionalValues[0]) {
+          companyFromQuery = positionalValues[0];
+        }
+        if (!serialFromQuery && positionalValues[1]) {
+          serialFromQuery = positionalValues[1];
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Unable to parse company/serialNumber from query string:', err);
+  }
+
+  let customerFromPath = '';
+  let serialFromPath = '';
+
+  try {
+    const rawSegments = (loc.pathname || '').split('/').filter(Boolean);
+    if (rawSegments.length > 0) {
+      const normalizedSegments =
+        rawSegments[0].toLowerCase() === 'form' ? rawSegments.slice(1) : rawSegments;
+
+      customerFromPath = sanitizePathSegment(normalizedSegments[0] || '', 150);
+      serialFromPath = sanitizePathSegment(normalizedSegments[1] || '', 150);
+    }
+  } catch (err) {
+    console.warn('Unable to parse company/serialNumber from URL path:', err);
+  }
+
+  return {
+    company: companyFromQuery || customerFromPath,
+    serialNumber: serialFromQuery || serialFromPath,
+  };
+};
+
 const UserForm = () => {
   const [lang, setLang] = useState('VIE');
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -49,34 +116,19 @@ const UserForm = () => {
   const langMenuRef = useRef(null);
   const editorRef = useRef(null);
 
-  // --- TỰ ĐỘNG ĐIỀN COMPANY & SERIAL NUMBER TỪ URL: /customer/serialnumber ---
+  // Auto-populate company & serialNumber from query string or URL path (/customer/serialnumber)
   useEffect(() => {
-    try {
-      const rawSegments = (window.location.pathname || '')
-        .split('/')
-        .filter(Boolean);
+    const { company, serialNumber } = extractCompanyAndSerialFromLocation(window.location);
+    if (!company && !serialNumber) return;
 
-      if (rawSegments.length === 0) return;
-
-      const normalizedSegments =
-        rawSegments[0].toLowerCase() === 'form' ? rawSegments.slice(1) : rawSegments;
-
-      const customerFromUrl = sanitizePathSegment(normalizedSegments[0] || '', 150);
-      const serialFromUrl = sanitizePathSegment(normalizedSegments[1] || '', 150);
-
-      if (!customerFromUrl && !serialFromUrl) return;
-
-      setFormData((prev) => ({
-        ...prev,
-        company: prev.company ? prev.company : customerFromUrl,
-        serialNumber: prev.serialNumber ? prev.serialNumber : serialFromUrl,
-      }));
-    } catch (err) {
-      console.warn('Không thể đọc tham số từ URL path:', err);
-    }
+    setFormData((prev) => ({
+      ...prev,
+      company: prev.company ? prev.company : company,
+      serialNumber: prev.serialNumber ? prev.serialNumber : serialNumber,
+    }));
   }, []);
 
-  // --- LOGIC XỬ LÝ RESIZE VÀ MENU CHUỘT PHẢI TRÊN ẢNH ---
+  // Handle image resize and right-click scale context menu inside the rich text editor
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -542,7 +594,7 @@ const UserForm = () => {
       try {
         resultData = JSON.parse(responseText);
       } catch (e) {
-        console.warn("Không parse được JSON từ response text");
+        console.warn("Failed to parse JSON response from server");
       }
 
       const ticketNum = resultData.ticketNumber || 'N/A';
@@ -564,7 +616,7 @@ const UserForm = () => {
       setIsReviewing(false);
       scrollToTop();
     } catch (error) {
-      console.error('LỖI CHI TIẾT TẠI executeSubmit:', error);
+      console.error('Submit error details in executeSubmit:', error);
       showSnackbarMsg(`${currentTexts.errorMsg}: ${error.message || ''}`, 'error');
     } finally {
       setIsSubmitting(false);
@@ -594,7 +646,7 @@ const UserForm = () => {
           setTimeout(() => setCopied(false), 2500);
         })
         .catch(err => {
-          console.error('Không copy được:', err);
+          console.error('Failed to copy ticket URL:', err);
         });
     }
   };
