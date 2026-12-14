@@ -1,6 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
 import kohyoungLogo from '../logo/KohyoungLogo.jpg';
 
+// Image extensions sent through "images"; everything else goes to "attachments".
+// SVG is intentionally excluded (it can contain scripts) and is treated as a normal attachment.
+const IMAGE_EXTENSIONS = new Set([
+  'jpg', 'jpeg', 'jfif', 'png', 'gif', 'bmp', 'webp', 'tif', 'tiff', 'ico', 'heic', 'heif', 'avif'
+]);
+
+const getFileExtension = (name) => {
+  if (typeof name !== 'string') return '';
+  const match = name.trim().toLowerCase().match(/\.([a-z0-9]{1,10})$/);
+  return match ? match[1] : '';
+};
+
+// Classify by file extension first; fall back to MIME type only when the name has no extension
+const isImageAttachment = (name, type) => {
+  const ext = getFileExtension(name);
+  if (ext) return IMAGE_EXTENSIONS.has(ext);
+  return typeof type === 'string' && type.startsWith('image/') && type !== 'image/svg+xml';
+};
+
 const sanitizePathSegment = (value, maxLength = 150) => {
   if (typeof value !== 'string') return '';
   let decoded = value;
@@ -300,7 +319,9 @@ const UserForm = () => {
       mesCheck: 'Có phải liên quan tới MES không? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: 'Tiêu đề vấn đề',
       description: 'Mô tả lỗi / vấn đề / câu hỏi',
-      descPlaceholder: 'Vui lòng mô tả chi tiết vấn đề... (Dán ảnh Ctrl+V, click/chuột phải ảnh để resize)',
+      descPlaceholder: 'Vui lòng mô tả chi tiết vấn đề... (Dán/kéo hình hoặc tệp vào đây sẽ tự thêm vào Tệp đính kèm)',
+      imageNotAllowed: 'Hình trong nội dung vừa dán không thể tự thêm. Vui lòng lưu hình và dùng nút "Chọn tệp đính kèm".',
+      addedToAttachments: 'Đã thêm vào Tệp đính kèm',
       submit: 'Gửi',
       submitting: 'Đang gửi yêu cầu...',
       reviewTitle: 'Kiểm tra lại thông tin',
@@ -336,7 +357,9 @@ const UserForm = () => {
       mesCheck: 'MES issue? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: 'Subject',
       description: 'Description / Issue Details',
-      descPlaceholder: 'Please describe the problem... (Ctrl+V paste, right click image to resize)',
+      descPlaceholder: 'Please describe the problem... (Pasted/dropped images or files are added to Attachments)',
+      imageNotAllowed: 'Images in the pasted content cannot be added automatically. Please save them and use "Select Files".',
+      addedToAttachments: 'Added to Attachments',
       submit: 'Submit',
       submitting: 'Submitting...',
       reviewTitle: 'Review Information',
@@ -372,7 +395,9 @@ const UserForm = () => {
       mesCheck: '是否与 MES 相关？ (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: '主题',
       description: '问题描述',
-      descPlaceholder: '请详细描述您遇到的问题... (Ctrl+V 粘贴，右键点击图片调整大小)',
+      descPlaceholder: '请详细描述您遇到的问题... (粘贴/拖入的图片或文件将自动添加到附件)',
+      imageNotAllowed: '粘贴内容中的图片无法自动添加，请保存图片后使用“选择文件”上传。',
+      addedToAttachments: '已添加到附件',
       submit: '提交',
       submitting: '正在提交...',
       reviewTitle: '确认信息',
@@ -408,7 +433,9 @@ const UserForm = () => {
       mesCheck: 'MES 관련 이슈인가요? (KY-MES, BRM, SECGEM, kbr AutoExport, API)',
       subject: '제목',
       description: '문제 설명',
-      descPlaceholder: '문제 설명을 입력하세요... (Ctrl+V, 우클릭하여 크기조절)',
+      descPlaceholder: '문제 설명을 입력하세요... (붙여넣거나 끌어온 이미지/파일은 첨부파일에 자동 추가됩니다)',
+      imageNotAllowed: '붙여넣은 내용의 이미지는 자동으로 추가할 수 없습니다. 이미지를 저장한 후 "파일 선택"을 이용해 주세요.',
+      addedToAttachments: '첨부파일에 추가되었습니다',
       submit: '제출',
       submitting: '제출 중...',
       reviewTitle: '정보 확인',
@@ -462,17 +489,18 @@ const UserForm = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Returns true if the file was accepted, false if it was rejected (too large)
   const handleProcessFile = (file) => {
     const MAX_SIZE = 20 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
       showSnackbarMsg(currentTexts.fileSizeError, 'error');
-      return;
+      return false;
     }
 
     const reader = new FileReader();
     reader.onload = (uploadEvent) => {
       const base64Content = uploadEvent.target.result;
-      const isImage = file.type && file.type.startsWith('image/');
+      const isImage = isImageAttachment(file.name, file.type);
 
       setFilePreviews((prev) => [...prev, { name: file.name, type: isImage ? 'image' : 'file', preview: isImage ? base64Content : file.name }]);
       setFormData((prev) => ({
@@ -484,6 +512,7 @@ const UserForm = () => {
       }));
     };
     reader.readAsDataURL(file);
+    return true;
   };
 
   const handleFileChange = (e) => {
@@ -493,53 +522,81 @@ const UserForm = () => {
     e.target.value = '';
   };
 
+  // Add files pasted/dropped into the description to the attachment list (same flow as the attach button)
+  const addFilesToAttachments = (files) => {
+    let added = 0;
+    let rejected = 0;
+    files.forEach((file) => {
+      if (handleProcessFile(file)) added += 1;
+      else rejected += 1;
+    });
+    if (rejected > 0) {
+      showSnackbarMsg(currentTexts.fileSizeError, 'error');
+    } else if (added > 0) {
+      showSnackbarMsg(`${currentTexts.addedToAttachments} (${added})`, 'success');
+    }
+  };
+
+  // Clipboard screenshots are always named "image.png" -> give them a unique, readable name
+  const renamePastedImage = (file, index) => {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const subtype = (file.type.split('/')[1] || 'png').toLowerCase();
+    const ext = subtype === 'jpeg' ? 'jpg' : subtype.replace(/[^a-z0-9]/g, '') || 'png';
+    return new File([file], `pasted_image_${stamp}_${index + 1}.${ext}`, { type: file.type });
+  };
+
+  // Images are not kept inside the description: pasted files go to the attachment list instead.
   const handleEditorPaste = (e) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
+    const clipboard = e.clipboardData;
+    if (!clipboard) return;
 
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const blob = items[i].getAsFile();
-        if (blob) {
-          if (blob.size > 20 * 1024 * 1024) {
-            showSnackbarMsg(currentTexts.fileSizeError, 'error');
-            return;
-          }
+    const files = Array.from(clipboard.items || [])
+      .filter((item) => item.kind === 'file')
+      .map((item) => item.getAsFile())
+      .filter(Boolean);
+    const plainText = clipboard.getData('text/plain') || '';
+    const hasImageInHtml = /<img[\s>]/i.test(clipboard.getData('text/html') || '');
 
-          e.preventDefault();
-          const reader = new FileReader();
-          reader.onload = (uploadEvent) => {
-            const base64 = uploadEvent.target.result;
-            const imgHtml = `<img src="${base64}" style="max-width: 100%; width: 90%; height: auto; display: block; margin: 8px auto; border-radius: 4px;" /><br>`;
+    if (files.length === 0 && !hasImageInHtml) return; // normal text paste
 
-            const selection = window.getSelection();
-            if (!selection.rangeCount) return;
-            selection.deleteFromDocument();
+    const hasNonImageFile = files.some((f) => !f.type.startsWith('image/'));
+    if (files.length > 0 && (hasNonImageFile || !plainText.trim())) {
+      // Real file(s) copied from Explorer, a screenshot, or "Copy image" from a browser -> attach them
+      e.preventDefault();
+      addFilesToAttachments(files.map((f, i) => (f.type.startsWith('image/') ? renamePastedImage(f, i) : f)));
+      return;
+    }
 
-            const div = document.createElement('div');
-            div.innerHTML = imgHtml;
-            const frag = document.createDocumentFragment();
-            let node, lastNode;
-            while ((node = div.firstChild)) {
-              lastNode = frag.appendChild(node);
-            }
-            selection.getRangeAt(0).insertNode(frag);
+    // Text copied from Excel/Word (the extra image Office adds is just a rendering of the selection):
+    // keep the browser's normal rich-text paste so tables/formatting are preserved
+    if (!hasImageInHtml) return;
 
-            if (lastNode) {
-              const range = document.createRange();
-              range.setStartAfter(lastNode);
-              range.collapse(true);
-              selection.removeAllRanges();
-              selection.addRange(range);
-            }
+    // Copied content contains <img> (links, not files) -> paste the text only and warn
+    e.preventDefault();
+    if (plainText) {
+      document.execCommand('insertText', false, plainText);
+    }
+    showSnackbarMsg(currentTexts.imageNotAllowed, 'warning');
+  };
 
-            if (editorRef.current) {
-              handleChange('note', editorRef.current.innerHTML);
-            }
-          };
-          reader.readAsDataURL(blob);
-        }
-      }
+  // Dragging files into the description adds them to the attachment list
+  const handleEditorDrop = (e) => {
+    const dt = e.dataTransfer;
+    if (!dt) return;
+
+    const files = Array.from(dt.files || []);
+    if (files.length > 0) {
+      e.preventDefault();
+      addFilesToAttachments(files);
+      return;
+    }
+
+    // Image dragged from another web page (no actual file) -> block it
+    if (/<img[\s>]/i.test(dt.getData('text/html') || '')) {
+      e.preventDefault();
+      showSnackbarMsg(currentTexts.imageNotAllowed, 'warning');
     }
   };
 
@@ -564,6 +621,19 @@ const UserForm = () => {
 
     setIsSubmitting(true);
     try {
+      // Split attachments: image extensions -> images, everything else (zip, txt, exe, pdf...) -> attachments.
+      // (Pasting images into the description is blocked, so all images come from the attachment button.)
+      const imageFiles = [];
+      const otherFiles = [];
+      formData.attachments.forEach((file) => {
+        const item = { name: file.name, type: file.type, content: file.content };
+        if (isImageAttachment(file.name, file.type)) {
+          imageFiles.push(item);
+        } else {
+          otherFiles.push(item);
+        }
+      });
+
       const payload = {
         zaloId: 'NA',
         platform: '#KYV_WebForm',
@@ -574,8 +644,8 @@ const UserForm = () => {
         email: formData.email,
         isMesRelated: formData.isMesRelated,
         note: formData.note.trim(),
-        images: formData.attachments,
-        attachments: formData.attachments
+        images: imageFiles,
+        attachments: otherFiles
       };
 
       const response = await fetch('https://kyv.kyv-helpdesk.workers.dev/submit-helpdesk', {
@@ -991,6 +1061,7 @@ const UserForm = () => {
                   contentEditable={true}
                   onInput={(e) => handleChange('note', e.currentTarget.innerHTML)}
                   onPaste={handleEditorPaste}
+                  onDrop={handleEditorDrop}
                   data-placeholder={currentTexts.descPlaceholder}
                   style={{
                     width: '100%',
